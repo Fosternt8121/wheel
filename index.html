@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -13,25 +13,46 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Колесо и Настроение</h1>
-    <nav class="tabs">
-      <button class="tab active" data-tab="wheel">Колесо</button>
-      <button class="tab" data-tab="mood">Настроение</button>
+    <div class="header-top">
+      <h1>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        Колесо и Настроение
+      </h1>
+      <div class="header-actions">
+        <button id="installBtn" class="icon-btn" hidden aria-label="Установить приложение" title="Установить">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="themeBtn" class="icon-btn" aria-label="Переключить тему" title="Тема">
+          <svg id="themeIcon" viewBox="0 0 24 24" width="20" height="20"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="wheel" role="tab" aria-selected="true">Колесо</button>
+      <button class="tab" data-tab="mood" role="tab" aria-selected="false">Настроение</button>
     </nav>
   </header>
 
   <main>
-    <section id="wheel" class="panel active">
-      <div class="wheel-wrap">
-        <div id="wheelResult" class="wheel-result">Нажмите «Крутить»</div>
-        <button id="spinBtn" class="primary">Крутить</button>
+    <!-- КОЛЕСО -->
+    <section id="wheel" class="panel active" role="tabpanel">
+      <div class="wheel-stage card">
+        <div class="wheel-container">
+          <canvas id="wheelCanvas" width="320" height="320" aria-label="Колесо решений"></canvas>
+          <div class="wheel-pointer" aria-hidden="true"></div>
+          <button id="spinBtn" class="spin-btn" aria-label="Крутить колесо">Крутить</button>
+        </div>
+        <div id="wheelResult" class="wheel-result" aria-live="polite">Нажмите «Крутить»</div>
       </div>
 
       <div class="card">
         <h2>Варианты</h2>
         <form id="addOptionForm" class="row">
           <input id="optionInput" type="text" placeholder="Например: прогулка" maxlength="60" required />
-          <button type="submit" aria-label="Добавить">+</button>
+          <button type="submit" class="add-btn" aria-label="Добавить">+</button>
         </form>
         <ul id="optionsList" class="list"></ul>
         <p class="hint">Минимум 2 варианта. Нажмите × чтобы удалить.</p>
@@ -43,7 +64,8 @@
       </div>
     </section>
 
-    <section id="mood" class="panel">
+    <!-- НАСТРОЕНИЕ -->
+    <section id="mood" class="panel" role="tabpanel">
       <div class="card">
         <h2>Как вы сейчас?</h2>
         <div id="moodScale" class="mood-scale" role="radiogroup" aria-label="Настроение">
@@ -69,6 +91,16 @@
       <div class="card">
         <h2>Записи</h2>
         <ul id="moodList" class="list history"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Данные</h2>
+        <div class="row">
+          <button id="exportBtn" class="ghost">Экспорт</button>
+          <button id="importBtn" class="ghost">Импорт</button>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </div>
+        <p class="hint">Резервная копия в JSON. Импорт заменит текущие данные.</p>
       </div>
     </section>
   </main>
