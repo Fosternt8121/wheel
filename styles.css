@@ -121,6 +121,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: tr
   padding: 8px 0;
   border-bottom: 1px solid #334155;
   font-size: 0.95rem;
+  gap: 8px;
 }
 .list li:last-child { border-bottom: none; }
 
