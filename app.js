@@ -55,7 +55,7 @@ const SEGMENT_COLORS = [
   '#84cc16', '#f97316'
 ];
 
-let rotation = 0;       // текущий угол
+let rotation = 0;
 let spinning = false;
 
 function drawWheel() {
@@ -91,7 +91,6 @@ function drawWheel() {
     ctx.fillStyle = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
     ctx.fill();
 
-    // Текст
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(start + segmentAngle / 2);
@@ -104,7 +103,6 @@ function drawWheel() {
     ctx.restore();
   });
 
-  // Обод
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.strokeStyle = getCssVar('--border');
@@ -168,16 +166,14 @@ spinBtn.addEventListener('click', () => {
 
   function animate(now) {
     const t = Math.min((now - startTime) / duration, 1);
-    const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    const ease = 1 - Math.pow(1 - t, 3);
     rotation = startRotation + (targetRotation - startRotation) * ease;
     drawWheel();
 
     if (t < 1) {
       requestAnimationFrame(animate);
     } else {
-      // Определяем победителя
       const segmentAngle = (Math.PI * 2) / options.length;
-      // Указатель сверху (-PI/2). Нормализуем угол
       const pointerAngle = ((-Math.PI / 2) - rotation) % (Math.PI * 2);
       const normalized = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
       const index = Math.floor(normalized / segmentAngle) % options.length;
