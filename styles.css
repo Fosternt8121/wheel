@@ -397,6 +397,41 @@ input:focus, textarea:focus {
 .reason-tops ol { margin: 0; padding-left: 18px; }
 .reason-tops li { margin-bottom: 4px; }
 
+/* Сравнение недель */
+.week-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+.week-compare .wc-col {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.week-compare .wc-col h3 {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.week-compare .wc-val {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+.week-compare .wc-delta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.week-compare .wc-delta.up { color: #10b981; }
+.week-compare .wc-delta.down { color: #ef4444; }
+.week-compare .wc-delta.same { color: var(--muted); }
+
 .history li { font-size: 0.85rem; color: var(--muted); }
 .history li span:first-child { color: var(--text); }
 
