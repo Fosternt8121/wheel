@@ -27,7 +27,7 @@ const wheelHistoryEl = document.getElementById('wheelHistory');
 
 function renderOptions() {
   optionsList.innerHTML = options.map((opt, i) => `
-    <li><span>${escapeHtml(opt)}</span><button class="del" data-i="${i}">×</button></li>
+    <li><span>${escapeHtml(opt)}</span><button class="del" data-i="${i}" aria-label="Удалить">×</button></li>
   `).join('') || '<li style="color:#94a3b8">Пока пусто — добавьте варианты</li>';
 }
 
@@ -121,7 +121,6 @@ document.getElementById('moodForm').addEventListener('submit', e => {
 });
 
 function renderMood() {
-  // Список
   moodList.innerHTML = moodEntries.slice(-30).reverse().map(m => `
     <li>
       <span>${m.date} · ${'😞😐🙂😄🤩'[m.mood - 1]} ${escapeHtml(m.reason)}</span>
@@ -129,7 +128,6 @@ function renderMood() {
     </li>
   `).join('') || '<li style="color:#94a3b8">Записей пока нет</li>';
 
-  // Статистика за последние 30 дней
   const now = new Date();
   const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const recent = moodEntries.filter(m => new Date(m.date) >= cutoff);
