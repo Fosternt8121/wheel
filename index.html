@@ -37,6 +37,8 @@
   <main>
     <!-- КОЛЕСО -->
     <section id="wheel" class="panel active" role="tabpanel">
+      <div class="wheels-bar" id="wheelsBar"></div>
+
       <div class="wheel-stage card">
         <div class="wheel-container">
           <canvas id="wheelCanvas" width="320" height="320" aria-label="Колесо решений"></canvas>
@@ -44,6 +46,7 @@
           <button id="spinBtn" class="spin-btn" aria-label="Крутить колесо">Крутить</button>
         </div>
         <div id="wheelResult" class="wheel-result" aria-live="polite">Нажмите «Крутить»</div>
+        <button id="goMoodBtn" class="link-btn" hidden>Отметить настроение →</button>
       </div>
 
       <div class="card">
@@ -79,11 +82,27 @@
           <textarea id="moodNote" placeholder="Заметка (необязательно)" rows="2" maxlength="200"></textarea>
           <button type="submit" class="primary">Сохранить</button>
         </form>
+        <button id="goWheelBtn" class="link-btn" hidden>Покрутить колесо →</button>
+      </div>
+
+      <div class="card">
+        <h2>График за 30 дней</h2>
+        <canvas id="moodSpark" width="480" height="120" class="spark"></canvas>
       </div>
 
       <div class="card">
         <h2>Статистика за 30 дней</h2>
         <div id="moodStats" class="stats"></div>
+      </div>
+
+      <div class="card">
+        <h2>По дням недели</h2>
+        <div id="weekdayStats" class="weekday-stats"></div>
+      </div>
+
+      <div class="card">
+        <h2>Топ причин</h2>
+        <div id="reasonTops" class="reason-tops"></div>
       </div>
 
       <div class="card">
