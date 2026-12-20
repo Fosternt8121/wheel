@@ -318,4 +318,184 @@ function renderMood() {
   `;
 
   // По дням недели (Пн..Вс)
- 
+  const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const daySums = Array(7).fill(0);
+  const dayCounts = Array(7).fill(0);
+  recent.forEach(m => {
+    const d = new Date(m.date);
+    const idx = (d.getDay() + 6) % 7; // 0 = Пн
+    daySums[idx] += m.mood;
+    dayCounts[idx]++;
+  });
+  weekdayStats.innerHTML = dayNames.map((name, i) => {
+    const val = dayCounts[i] ? (daySums[i] / dayCounts[i]).toFixed(1) : '—';
+    return `<div class="day"><strong>${name}</strong><span>${val}</span></div>`;
+  }).join('');
+
+  // Топ причин: хорошие (4–5) и плохие (1–2)
+  const good = {}, bad = {};
+  recent.forEach(m => {
+    if (m.mood >= 4) good[m.reason] = (good[m.reason] || 0) + 1;
+    if (m.mood <= 2) bad[m.reason] = (bad[m.reason] || 0) + 1;
+  });
+  const top3 = obj => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const goodList = top3(good);
+  const badList = top3(bad);
+
+  reasonTops.innerHTML = `
+    <div class="col">
+      <h3>Хорошие дни</h3>
+      ${goodList.length ? `<ol>${goodList.map(([r, c]) => `<li>${escapeHtml(r)} — ${c}</li>`).join('')}</ol>` : '<span style="color:var(--muted)">—</span>'}
+    </div>
+    <div class="col">
+      <h3>Плохие дни</h3>
+      ${badList.length ? `<ol>${badList.map(([r, c]) => `<li>${escapeHtml(r)} — ${c}</li>`).join('')}</ol>` : '<span style="color:var(--muted)">—</span>'}
+    </div>
+  `;
+
+  drawSparkline();
+}
+
+// ---------- Sparkline ----------
+const sparkCanvas = document.getElementById('moodSpark');
+const sparkCtx = sparkCanvas.getContext('2d');
+
+function drawSparkline() {
+  const w = sparkCanvas.width;
+  const h = sparkCanvas.height;
+  sparkCtx.clearRect(0, 0, w, h);
+
+  const now = new Date();
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+    days.push(d.toISOString().slice(0, 10));
+  }
+
+  const byDate = {};
+  moodEntries.forEach(m => {
+    byDate[m.date] = byDate[m.date] || [];
+    byDate[m.date].push(m.mood);
+  });
+
+  const points = days.map((date, i) => {
+    const arr = byDate[date];
+    const x = (i / (days.length - 1)) * (w - 20) + 10;
+    const val = arr ? arr.reduce((s, v) => s + v, 0) / arr.length : null;
+    const y = val != null ? h - 10 - ((val - 1) / 4) * (h - 20) : null;
+    return { x, y, val };
+  });
+
+  // Сетка
+  sparkCtx.strokeStyle = getCssVar('--border');
+  sparkCtx.lineWidth = 1;
+  for (let level = 1; level <= 5; level++) {
+    const y = h - 10 - ((level - 1) / 4) * (h - 20);
+    sparkCtx.beginPath();
+    sparkCtx.moveTo(10, y);
+    sparkCtx.lineTo(w - 10, y);
+    sparkCtx.globalAlpha = 0.25;
+    sparkCtx.stroke();
+    sparkCtx.globalAlpha = 1;
+  }
+
+  // Линия
+  const valid = points.filter(p => p.y != null);
+  if (valid.length < 2) {
+    sparkCtx.fillStyle = getCssVar('--muted');
+    sparkCtx.font = '12px system-ui';
+    sparkCtx.textAlign = 'center';
+    sparkCtx.fillText('Мало данных для графика', w / 2, h / 2 + 4);
+    return;
+  }
+
+  sparkCtx.strokeStyle = getCssVar('--accent');
+  sparkCtx.lineWidth = 2;
+  sparkCtx.lineJoin = 'round';
+  sparkCtx.lineCap = 'round';
+  sparkCtx.beginPath();
+  let started = false;
+  points.forEach(p => {
+    if (p.y == null) { started = false; return; }
+    if (!started) { sparkCtx.moveTo(p.x, p.y); started = true; }
+    else sparkCtx.lineTo(p.x, p.y);
+  });
+  sparkCtx.stroke();
+
+  // Точки
+  sparkCtx.fillStyle = getCssVar('--accent-2');
+  points.forEach(p => {
+    if (p.y == null) return;
+    sparkCtx.beginPath();
+    sparkCtx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+    sparkCtx.fill();
+  });
+}
+
+renderMood();
+
+// ---------- Экспорт / Импорт ----------
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const data = {
+    wheels: store.get('wheels', []),
+    activeWheelId: store.get('activeWheelId', ''),
+    wheelHistory: store.get('wheelHistory', []),
+    moodEntries: store.get('moodEntries', []),
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wheel-mood-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+const importFile = document.getElementById('importFile');
+document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+
+importFile.addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.wheels) store.set('wheels', data.wheels);
+    if (data.activeWheelId) store.set('activeWheelId', data.activeWheelId);
+    if (data.wheelHistory) store.set('wheelHistory', data.wheelHistory);
+    if (data.moodEntries) store.set('moodEntries', data.moodEntries);
+    location.reload();
+  } catch {
+    alert('Не удалось прочитать файл');
+  }
+  importFile.value = '';
+});
+
+// ---------- Установка PWA ----------
+let deferredPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.hidden = false;
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.hidden = true;
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn.hidden = true;
+});
+
+// ---------- Service Worker ----------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(console.error);
+  });
+}
