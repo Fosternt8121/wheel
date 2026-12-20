@@ -317,13 +317,12 @@ function renderMood() {
     <div><strong>Хороших дней</strong>${recent.filter(m => m.mood >= 4).length}</div>
   `;
 
-  // По дням недели (Пн..Вс)
   const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const daySums = Array(7).fill(0);
   const dayCounts = Array(7).fill(0);
   recent.forEach(m => {
     const d = new Date(m.date);
-    const idx = (d.getDay() + 6) % 7; // 0 = Пн
+    const idx = (d.getDay() + 6) % 7;
     daySums[idx] += m.mood;
     dayCounts[idx]++;
   });
@@ -332,7 +331,6 @@ function renderMood() {
     return `<div class="day"><strong>${name}</strong><span>${val}</span></div>`;
   }).join('');
 
-  // Топ причин: хорошие (4–5) и плохие (1–2)
   const good = {}, bad = {};
   recent.forEach(m => {
     if (m.mood >= 4) good[m.reason] = (good[m.reason] || 0) + 1;
@@ -386,7 +384,6 @@ function drawSparkline() {
     return { x, y, val };
   });
 
-  // Сетка
   sparkCtx.strokeStyle = getCssVar('--border');
   sparkCtx.lineWidth = 1;
   for (let level = 1; level <= 5; level++) {
@@ -399,7 +396,6 @@ function drawSparkline() {
     sparkCtx.globalAlpha = 1;
   }
 
-  // Линия
   const valid = points.filter(p => p.y != null);
   if (valid.length < 2) {
     sparkCtx.fillStyle = getCssVar('--muted');
@@ -422,7 +418,6 @@ function drawSparkline() {
   });
   sparkCtx.stroke();
 
-  // Точки
   sparkCtx.fillStyle = getCssVar('--accent-2');
   points.forEach(p => {
     if (p.y == null) return;
