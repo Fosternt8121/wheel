@@ -46,8 +46,18 @@ const DEFAULT_WHEELS = [
   { id: 'food', name: 'Еда', options: ['паста', 'суп', 'салат', 'омлет', 'пельмени'] }
 ];
 
-let wheels = store.get('wheels', DEFAULT_WHEELS);
+let wheels = store.get('wheels', null);
+if (!Array.isArray(wheels) || wheels.length < 2 || !wheels[0].id) {
+  wheels = DEFAULT_WHEELS;
+  store.set('wheels', wheels);
+}
+
 let activeWheelId = store.get('activeWheelId', wheels[0].id);
+if (!wheels.some(w => w.id === activeWheelId)) {
+  activeWheelId = wheels[0].id;
+  store.set('activeWheelId', activeWheelId);
+}
+
 let wheelHistory = store.get('wheelHistory', []);
 
 const wheelsBar = document.getElementById('wheelsBar');
@@ -248,6 +258,7 @@ const moodList = document.getElementById('moodList');
 const moodStats = document.getElementById('moodStats');
 const weekdayStats = document.getElementById('weekdayStats');
 const reasonTops = document.getElementById('reasonTops');
+const weekCompare = document.getElementById('weekCompare');
 const goWheelBtn = document.getElementById('goWheelBtn');
 
 moodScale.addEventListener('click', e => {
@@ -285,6 +296,23 @@ goWheelBtn.addEventListener('click', () => {
   switchTab('wheel');
 });
 
+function startOfWeek(date) {
+  const d = new Date(date);
+  const day = (d.getDay() + 6) % 7; // 0 = Пн
+  d.setDate(d.getDate() - day);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function averageMoodInRange(entries, from, to) {
+  const list = entries.filter(m => {
+    const d = new Date(m.date);
+    return d >= from && d < to;
+  });
+  if (!list.length) return null;
+  return list.reduce((s, m) => s + m.mood, 0) / list.length;
+}
+
 function renderMood() {
   moodList.innerHTML = moodEntries.slice(-30).reverse().map(m => `
     <li>
@@ -296,6 +324,39 @@ function renderMood() {
   const now = new Date();
   const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const recent = moodEntries.filter(m => new Date(m.date) >= cutoff);
+
+  // Сравнение недель
+  const thisWeekStart = startOfWeek(now);
+  const nextWeekStart = new Date(thisWeekStart);
+  nextWeekStart.setDate(nextWeekStart.getDate() + 7);
+  const lastWeekStart = new Date(thisWeekStart);
+  lastWeekStart.setDate(lastWeekStart.getDate() - 7);
+
+  const thisAvg = averageMoodInRange(moodEntries, thisWeekStart, nextWeekStart);
+  const lastAvg = averageMoodInRange(moodEntries, lastWeekStart, thisWeekStart);
+
+  function deltaHtml(cur, prev) {
+    if (cur == null) return '<span class="wc-delta">нет данных</span>';
+    if (prev == null) return '<span class="wc-delta">нет прошлой недели</span>';
+    const diff = cur - prev;
+    const cls = Math.abs(diff) < 0.05 ? 'same' : diff > 0 ? 'up' : 'down';
+    const sign = diff > 0 ? '+' : '';
+    const arrow = Math.abs(diff) < 0.05 ? '=' : diff > 0 ? '▲' : '▼';
+    return `<span class="wc-delta ${cls}">${arrow} ${sign}${diff.toFixed(1)} к прошлой</span>`;
+  }
+
+  weekCompare.innerHTML = `
+    <div class="wc-col">
+      <h3>Эта неделя</h3>
+      <div class="wc-val">${thisAvg != null ? thisAvg.toFixed(1) : '—'}</div>
+      ${deltaHtml(thisAvg, lastAvg)}
+    </div>
+    <div class="wc-col">
+      <h3>Прошлая</h3>
+      <div class="wc-val">${lastAvg != null ? lastAvg.toFixed(1) : '—'}</div>
+      <span class="wc-delta">${lastAvg != null ? 'для сравнения' : 'нет данных'}</span>
+    </div>
+  `;
 
   if (!recent.length) {
     moodStats.innerHTML = '<div style="grid-column:1/-1;color:var(--muted)">Нет данных за 30 дней</div>';
@@ -354,7 +415,7 @@ function renderMood() {
   drawSparkline();
 }
 
-// ---------- Sparkline ----------
+// ---------- Sparkline (плавная кривая) ----------
 const sparkCanvas = document.getElementById('moodSpark');
 const sparkCtx = sparkCanvas.getContext('2d');
 
@@ -384,6 +445,7 @@ function drawSparkline() {
     return { x, y, val };
   });
 
+  // Сетка
   sparkCtx.strokeStyle = getCssVar('--border');
   sparkCtx.lineWidth = 1;
   for (let level = 1; level <= 5; level++) {
@@ -405,19 +467,52 @@ function drawSparkline() {
     return;
   }
 
+  // Разбиваем на сегменты (непрерывные участки)
+  const segments = [];
+  let current = [];
+  points.forEach(p => {
+    if (p.y == null) {
+      if (current.length) { segments.push(current); current = []; }
+    } else {
+      current.push(p);
+    }
+  });
+  if (current.length) segments.push(current);
+
   sparkCtx.strokeStyle = getCssVar('--accent');
   sparkCtx.lineWidth = 2;
   sparkCtx.lineJoin = 'round';
   sparkCtx.lineCap = 'round';
-  sparkCtx.beginPath();
-  let started = false;
-  points.forEach(p => {
-    if (p.y == null) { started = false; return; }
-    if (!started) { sparkCtx.moveTo(p.x, p.y); started = true; }
-    else sparkCtx.lineTo(p.x, p.y);
-  });
-  sparkCtx.stroke();
 
+  segments.forEach(seg => {
+    sparkCtx.beginPath();
+    if (seg.length === 1) {
+      sparkCtx.arc(seg[0].x, seg[0].y, 2.5, 0, Math.PI * 2);
+      sparkCtx.fillStyle = getCssVar('--accent');
+      sparkCtx.fill();
+      return;
+    }
+
+    sparkCtx.moveTo(seg[0].x, seg[0].y);
+
+    // Плавная кривая через средние точки (Catmull-Rom -> Bezier)
+    for (let i = 0; i < seg.length - 1; i++) {
+      const p0 = seg[i - 1] || seg[i];
+      const p1 = seg[i];
+      const p2 = seg[i + 1];
+      const p3 = seg[i + 2] || p2;
+
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+      sparkCtx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
+    sparkCtx.stroke();
+  });
+
+  // Точки
   sparkCtx.fillStyle = getCssVar('--accent-2');
   points.forEach(p => {
     if (p.y == null) return;
