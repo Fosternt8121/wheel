@@ -1,7 +1,6 @@
-const CACHE = 'wheel-mood-v3';
+const CACHE = 'wheel-mood-v4';
 const ASSETS = [
-  './', './index.html', './styles.css', './app.js', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png'
+  './', './index.html', './styles.css', './app.js', './manifest.json'
 ];
 
 self.addEventListener('install', e => {
