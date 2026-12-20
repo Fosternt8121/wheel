@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#4f46e5" />
+  <meta name="description" content="Колесо решений и трекер настроения — офлайн PWA" />
   <title>Колесо и Настроение</title>
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -18,7 +21,6 @@
   </header>
 
   <main>
-    <!-- КОЛЕСО -->
     <section id="wheel" class="panel active">
       <div class="wheel-wrap">
         <div id="wheelResult" class="wheel-result">Нажмите «Крутить»</div>
@@ -29,7 +31,7 @@
         <h2>Варианты</h2>
         <form id="addOptionForm" class="row">
           <input id="optionInput" type="text" placeholder="Например: прогулка" maxlength="60" required />
-          <button type="submit">+</button>
+          <button type="submit" aria-label="Добавить">+</button>
         </form>
         <ul id="optionsList" class="list"></ul>
         <p class="hint">Минимум 2 варианта. Нажмите × чтобы удалить.</p>
@@ -41,16 +43,15 @@
       </div>
     </section>
 
-    <!-- НАСТРОЕНИЕ -->
     <section id="mood" class="panel">
       <div class="card">
         <h2>Как вы сейчас?</h2>
         <div id="moodScale" class="mood-scale" role="radiogroup" aria-label="Настроение">
-          <button data-value="1" aria-label="1">😞</button>
-          <button data-value="2" aria-label="2">😐</button>
-          <button data-value="3" aria-label="3">🙂</button>
-          <button data-value="4" aria-label="4">😄</button>
-          <button data-value="5" aria-label="5">🤩</button>
+          <button data-value="1" aria-label="Очень плохо">😞</button>
+          <button data-value="2" aria-label="Плохо">😐</button>
+          <button data-value="3" aria-label="Нормально">🙂</button>
+          <button data-value="4" aria-label="Хорошо">😄</button>
+          <button data-value="5" aria-label="Отлично">🤩</button>
         </div>
 
         <form id="moodForm" class="stack">
@@ -61,7 +62,7 @@
       </div>
 
       <div class="card">
-        <h2>Статистика</h2>
+        <h2>Статистика за 30 дней</h2>
         <div id="moodStats" class="stats"></div>
       </div>
 
