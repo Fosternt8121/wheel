@@ -22,32 +22,42 @@ themeBtn.addEventListener('click', () => {
   root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   localStorage.setItem('theme', root.dataset.theme);
   drawWheel();
+  drawSparkline();
 });
 
 // ---------- Табы ----------
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => {
-      t.classList.remove('active');
-      t.setAttribute('aria-selected', 'false');
-    });
-    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
-    tab.setAttribute('aria-selected', 'true');
-    document.getElementById(tab.dataset.tab).classList.add('active');
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => {
+    const active = t.dataset.tab === name;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', active ? 'true' : 'false');
   });
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === name));
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 
-// ---------- Колесо ----------
-let options = store.get('options', ['прогулка', 'книга', 'позвонить другу', 'убрать полку', 'кино']);
+// ---------- Колёса ----------
+const DEFAULT_WHEELS = [
+  { id: 'weekday', name: 'Будни', options: ['прогулка', 'книга', 'позвонить другу', 'убрать полку', 'кино'] },
+  { id: 'weekend', name: 'Выходные', options: ['выезд за город', 'музей', 'готовить новое блюдо', 'встреча с друзьями', 'спорт'] },
+  { id: 'food', name: 'Еда', options: ['паста', 'суп', 'салат', 'омлет', 'пельмени'] }
+];
+
+let wheels = store.get('wheels', DEFAULT_WHEELS);
+let activeWheelId = store.get('activeWheelId', wheels[0].id);
 let wheelHistory = store.get('wheelHistory', []);
 
+const wheelsBar = document.getElementById('wheelsBar');
 const optionsList = document.getElementById('optionsList');
 const wheelResult = document.getElementById('wheelResult');
 const wheelHistoryEl = document.getElementById('wheelHistory');
 const canvas = document.getElementById('wheelCanvas');
 const ctx = canvas.getContext('2d');
 const spinBtn = document.getElementById('spinBtn');
+const goMoodBtn = document.getElementById('goMoodBtn');
 
 const SEGMENT_COLORS = [
   '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b',
@@ -58,7 +68,20 @@ const SEGMENT_COLORS = [
 let rotation = 0;
 let spinning = false;
 
+function activeWheel() {
+  return wheels.find(w => w.id === activeWheelId) || wheels[0];
+}
+
+function getCssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function truncate(str, n) {
+  return str.length > n ? str.slice(0, n - 1) + '…' : str;
+}
+
 function drawWheel() {
+  const opts = activeWheel().options;
   const size = canvas.width;
   const cx = size / 2;
   const cy = size / 2;
@@ -66,7 +89,7 @@ function drawWheel() {
 
   ctx.clearRect(0, 0, size, size);
 
-  if (options.length === 0) {
+  if (opts.length === 0) {
     ctx.fillStyle = getCssVar('--bg-2');
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -78,9 +101,9 @@ function drawWheel() {
     return;
   }
 
-  const segmentAngle = (Math.PI * 2) / options.length;
+  const segmentAngle = (Math.PI * 2) / opts.length;
 
-  options.forEach((opt, i) => {
+  opts.forEach((opt, i) => {
     const start = i * segmentAngle + rotation;
     const end = start + segmentAngle;
 
@@ -110,16 +133,15 @@ function drawWheel() {
   ctx.stroke();
 }
 
-function getCssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-function truncate(str, n) {
-  return str.length > n ? str.slice(0, n - 1) + '…' : str;
+function renderWheelsBar() {
+  wheelsBar.innerHTML = wheels.map(w => `
+    <button class="wheel-chip ${w.id === activeWheelId ? 'active' : ''}" data-id="${w.id}">${escapeHtml(w.name)}</button>
+  `).join('');
 }
 
 function renderOptions() {
-  optionsList.innerHTML = options.map((opt, i) => `
+  const opts = activeWheel().options;
+  optionsList.innerHTML = opts.map((opt, i) => `
     <li><span>${escapeHtml(opt)}</span><button class="del" data-i="${i}" aria-label="Удалить">×</button></li>
   `).join('') || '<li style="color:var(--muted)">Пока пусто — добавьте варианты</li>';
   drawWheel();
@@ -131,13 +153,25 @@ function renderWheelHistory() {
   `).join('') || '<li style="color:var(--muted)">Ещё не крутили</li>';
 }
 
+wheelsBar.addEventListener('click', e => {
+  const chip = e.target.closest('.wheel-chip');
+  if (!chip) return;
+  activeWheelId = chip.dataset.id;
+  store.set('activeWheelId', activeWheelId);
+  renderWheelsBar();
+  renderOptions();
+  wheelResult.textContent = 'Нажмите «Крутить»';
+  goMoodBtn.hidden = true;
+});
+
 document.getElementById('addOptionForm').addEventListener('submit', e => {
   e.preventDefault();
   const input = document.getElementById('optionInput');
   const val = input.value.trim();
-  if (!val || options.includes(val)) return;
-  options.push(val);
-  store.set('options', options);
+  const opts = activeWheel().options;
+  if (!val || opts.includes(val)) return;
+  opts.push(val);
+  store.set('wheels', wheels);
   input.value = '';
   renderOptions();
 });
@@ -145,18 +179,21 @@ document.getElementById('addOptionForm').addEventListener('submit', e => {
 optionsList.addEventListener('click', e => {
   if (!e.target.classList.contains('del')) return;
   const i = Number(e.target.dataset.i);
-  options.splice(i, 1);
-  store.set('options', options);
+  const opts = activeWheel().options;
+  opts.splice(i, 1);
+  store.set('wheels', wheels);
   renderOptions();
 });
 
 spinBtn.addEventListener('click', () => {
-  if (spinning || options.length < 2) {
-    if (options.length < 2) wheelResult.textContent = 'Добавьте минимум 2 варианта';
+  const opts = activeWheel().options;
+  if (spinning || opts.length < 2) {
+    if (opts.length < 2) wheelResult.textContent = 'Добавьте минимум 2 варианта';
     return;
   }
   spinning = true;
   spinBtn.disabled = true;
+  goMoodBtn.hidden = true;
   wheelResult.textContent = 'Крутим…';
 
   const duration = 3200;
@@ -173,11 +210,11 @@ spinBtn.addEventListener('click', () => {
     if (t < 1) {
       requestAnimationFrame(animate);
     } else {
-      const segmentAngle = (Math.PI * 2) / options.length;
+      const segmentAngle = (Math.PI * 2) / opts.length;
       const pointerAngle = ((-Math.PI / 2) - rotation) % (Math.PI * 2);
       const normalized = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
-      const index = Math.floor(normalized / segmentAngle) % options.length;
-      const chosen = options[index];
+      const index = Math.floor(normalized / segmentAngle) % opts.length;
+      const chosen = opts[index];
 
       wheelResult.textContent = chosen;
       const today = new Date().toLocaleDateString('ru-RU');
@@ -187,11 +224,18 @@ spinBtn.addEventListener('click', () => {
 
       spinning = false;
       spinBtn.disabled = false;
+      goMoodBtn.hidden = false;
     }
   }
   requestAnimationFrame(animate);
 });
 
+goMoodBtn.addEventListener('click', () => {
+  switchTab('mood');
+  document.getElementById('moodReason').focus();
+});
+
+renderWheelsBar();
 renderOptions();
 renderWheelHistory();
 
@@ -202,6 +246,9 @@ let selectedMood = null;
 const moodScale = document.getElementById('moodScale');
 const moodList = document.getElementById('moodList');
 const moodStats = document.getElementById('moodStats');
+const weekdayStats = document.getElementById('weekdayStats');
+const reasonTops = document.getElementById('reasonTops');
+const goWheelBtn = document.getElementById('goWheelBtn');
 
 moodScale.addEventListener('click', e => {
   const btn = e.target.closest('button[data-value]');
@@ -231,6 +278,11 @@ document.getElementById('moodForm').addEventListener('submit', e => {
   moodScale.querySelectorAll('button').forEach(b => b.classList.remove('selected'));
   e.target.reset();
   renderMood();
+  goWheelBtn.hidden = false;
+});
+
+goWheelBtn.addEventListener('click', () => {
+  switchTab('wheel');
 });
 
 function renderMood() {
@@ -247,6 +299,9 @@ function renderMood() {
 
   if (!recent.length) {
     moodStats.innerHTML = '<div style="grid-column:1/-1;color:var(--muted)">Нет данных за 30 дней</div>';
+    weekdayStats.innerHTML = '<div style="grid-column:1/-1;color:var(--muted)">Нет данных</div>';
+    reasonTops.innerHTML = '<div style="color:var(--muted)">Нет данных</div>';
+    drawSparkline();
     return;
   }
 
@@ -261,70 +316,6 @@ function renderMood() {
     <div><strong>Частая причина</strong>${escapeHtml(topReason[0])} (${topReason[1]})</div>
     <div><strong>Хороших дней</strong>${recent.filter(m => m.mood >= 4).length}</div>
   `;
-}
 
-renderMood();
-
-// ---------- Экспорт / Импорт ----------
-document.getElementById('exportBtn').addEventListener('click', () => {
-  const data = {
-    options: store.get('options', []),
-    wheelHistory: store.get('wheelHistory', []),
-    moodEntries: store.get('moodEntries', []),
-    exportedAt: new Date().toISOString()
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `wheel-mood-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-});
-
-const importFile = document.getElementById('importFile');
-document.getElementById('importBtn').addEventListener('click', () => importFile.click());
-
-importFile.addEventListener('change', async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.options) store.set('options', data.options);
-    if (data.wheelHistory) store.set('wheelHistory', data.wheelHistory);
-    if (data.moodEntries) store.set('moodEntries', data.moodEntries);
-    location.reload();
-  } catch {
-    alert('Не удалось прочитать файл');
-  }
-  importFile.value = '';
-});
-
-// ---------- Установка PWA ----------
-let deferredPrompt = null;
-const installBtn = document.getElementById('installBtn');
-
-window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
-  deferredPrompt = e;
-  installBtn.hidden = false;
-});
-
-installBtn.addEventListener('click', async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice;
-  deferredPrompt = null;
-  installBtn.hidden = true;
-});
-
-window.addEventListener('appinstalled', () => {
-  installBtn.hidden = true;
-});
-
-// ---------- Service Worker ----------
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(console.error);
-  });
-}
+  // По дням недели (Пн..Вс)
+ 
