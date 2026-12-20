@@ -1,4 +1,4 @@
-const CACHE = 'wheel-mood-v5';
+const CACHE = 'wheel-mood-v6';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './manifest.json'
 ];
